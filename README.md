@@ -1,59 +1,64 @@
- ETL-пайплайн курса валют (USD/RUB)
+# ETL-пайплайн курса валют (USD/RUB)
 
-Автоматический ETL-пайплайн на **Apache Airflow**. Он каждые 3 минуты забирает курс доллара из публичного API, обрабатывает его и сохраняет в базу данных **SQLite**. Всё работает в изолированных **Docker**-контейнерах.
+Автоматический ETL-пайплайн на **Apache Airflow**: каждые 3 минуты забирает курс доллара из публичного API и сохраняет его в **SQLite**. Всё запускается в **Docker**.
 
-# Стек технологий
+## Стек
 
-*   **Python 3.12** — основной язык.
-*   **Apache Airflow 2.10.4** — оркестрация и планировщик.
-*   **Docker & Docker Compose** — контейнеризация и простота запуска.
-*   **PostgreSQL 16** — метабаза для Airflow.
-*   **SQLite** — компактное хранилище для результатов ETL.
-*   **Git** — контроль версий.
+- **Python 3.12**
+- **Apache Airflow 2.10.4** — оркестрация
+- **Docker / Docker Compose**
+- **PostgreSQL 16** — метабаза Airflow
+- **SQLite** — хранилище результатов ETL
 
-##  Архитектура пайплайна
+## Архитектура
 
-1.  **Extract (Извлечение):*** Запрос к публичному API (`exchangerate-api.com`) для получения актуального курса USD/RUB.
-2.  **Transform (Трансформация):** Извлечение значения курса и форматирование временной метки.
-3.  **Load (Загрузка):** Сохранение подготовленной пары (`timestamp`, `rate`) в таблицу `usd_rates` базы данных SQLite.
+1. **Extract** — запрос к `api.exchangerate-api.com` за курсом USD/RUB.
+2. **Transform** — извлечение курса и форматирование метки времени.
+3. **Load** — сохранение пары `(timestamp, rate)` в таблицу `usd_rates` (SQLite).
 
-##  Запуск проекта (пошагово)
+DAG: `dags/my_first_dag.py` → `currency_etl`.
 
-### 1. Установите Docker Desktop
-Скачайте и установите Docker Desktop: https://www.docker.com/products/docker-desktop/
+## Запуск
 
-Запустите Docker
+### 1. Docker Desktop
+Установи и запусти [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
-### 2. Скачайте проект
-**Откройте терминал(Win + R)  и выполните поочередно:**
-   git clone https://github.com/Sofiasong-star/airflow-etl-project.git
-    
-   cd airflow-etl-project
-### 3. Запустите контейнеры , используя команду:
-  docker compose up -d
-### 4. ПОДОЖДИТЕ ПАРУ МИНУТ, AIRFLOW ДОЛГО ДУМАЕТ!!!
-### 5. Откройте веб-сайт Airflow
-  Перейдите в браузере по адресу: http://localhost:8080
-   
-   **Учётные данные по умолчанию:**
-    
-   **Логин: admin**
-   
-   **Пароль: BR5mY3zvKmNKvzrx**
-   
-### 6. Запустите ETL-пайплайн
-  На главном экране найдите DAG с именем currency_etl.
-  
-  Включите его, переключив тумблер в положение "On".
-  
-  Нажмите кнопку "Trigger DAG" (треугольник в круге) для ручного запуска.
-  
-  Через 20–30 секунд в колонке "Last Run" должен появиться зелёный кружок (Success). 
-  
-  Пайплайн успешно выполнился!
-### 7. Проверьте результат работы:
-  **В командной строке введите команду:**
+### 2. Клонировать и настроить окружение
+```bash
+git clone https://github.com/SOF1A1/airflow-etl-project.git
+cd airflow-etl-project
+cp .env.example .env    # Windows PowerShell: Copy-Item .env.example .env
+```
+Открой `.env` и задай свои пароли (`POSTGRES_PASSWORD`, `AIRFLOW_ADMIN_PASSWORD`).
 
-    docker exec -it airflow-etl-project-airflow-1 sqlite3 /tmp/currency.db "SELECT * FROM usd_rates;"
- Вы должны увидеть таблицу с данными.
-    
+### 3. Запустить
+```bash
+docker compose up -d
+```
+Первый запуск долгий — Airflow инициализируется пару минут.
+
+### 4. Открыть Airflow
+http://localhost:8080 — логин и пароль возьми из `.env` (`AIRFLOW_ADMIN_USER` / `AIRFLOW_ADMIN_PASSWORD`).
+
+### 5. Запустить DAG
+Найди `currency_etl` → включи тумблер → **Trigger DAG**. Через 20–30 секунд появится зелёный статус.
+
+### 6. Проверить данные
+```bash
+docker compose exec airflow sqlite3 /opt/airflow/data/currency.db "SELECT * FROM usd_rates;"
+```
+
+Данные лежат в `./data/currency.db` на хосте (volume), поэтому не теряются при перезапуске контейнеров.
+
+## Структура
+
+```
+.
+├── dags/
+│   └── my_first_dag.py      # DAG currency_etl
+├── data/                    # SQLite (volume, не в git)
+├── docker-compose.yaml
+├── requirements.txt
+├── .env.example
+└── README.md
+```

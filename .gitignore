@@ -1,0 +1,28 @@
+# Секреты
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Airflow
+logs/
+plugins/
+
+# Данные / БД
+*.db
+*.sqlite
+*.sqlite3
+data/*
+!data/.gitkeep
+
+# ОС / IDE
+desktop.ini
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/

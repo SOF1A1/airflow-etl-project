@@ -1,11 +1,12 @@
 from datetime import datetime, timedelta
 from airflow import DAG
-from airflow.operators.python_operator import PythonOperator
-#from operators.hello_operator import HelloOperator
+from airflow.operators.python import PythonOperator
+
 import json
-import urllib.request
-import sqlite3
 import logging
+import os
+import sqlite3
+import urllib.request
 
 default_args = {
     'owner': 'sofia',
@@ -18,10 +19,13 @@ default_args = {
 dag = DAG(
     'currency_etl',
     default_args=default_args,
-    description='Курс доллара из API (без доп. библиотек)',
-    schedule_interval=timedelta(minutes=3),
+    description='Курс доллара из API в SQLite',
+    schedule=timedelta(minutes=3),
     catchup=False,
 )
+
+DB_PATH = '/opt/airflow/data/currency.db'
+
 
 def etl_currency():
     # 1. EXTRACT: получаем курс через urllib (встроенный модуль)
@@ -29,14 +33,15 @@ def etl_currency():
     with urllib.request.urlopen(url) as response:
         data = json.loads(response.read().decode())
         rate = data['rates']['RUB']
-    
+
     timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     logging.info(f"Курс доллара: {rate} ₽")
-    
-    # 2. LOAD: сохраняем в SQLite
-    conn = sqlite3.connect('/tmp/currency.db')
+
+    # 2. LOAD: сохраняем в SQLite (папка смонтирована как volume — данные не теряются)
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
-    
+
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS usd_rates (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -44,15 +49,16 @@ def etl_currency():
             rate REAL
         )
     ''')
-    
+
     cursor.execute('INSERT INTO usd_rates (timestamp, rate) VALUES (?, ?)', (timestamp, rate))
     conn.commit()
-    
+
     cursor.execute('SELECT COUNT(*) FROM usd_rates')
     count = cursor.fetchone()[0]
     logging.info(f"Всего записей в базе: {count}")
-    
+
     conn.close()
+
 
 task = PythonOperator(
     task_id='etl_currency_task',
