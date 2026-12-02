@@ -1,0 +1,8 @@
+# Единые переводы строк (LF) во всех текстовых файлах — чтобы не было
+# предупреждений "LF will be replaced by CRLF" на Windows.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.gif binary
+*.db binary
